@@ -13,6 +13,12 @@ The extension only does this while the Explorer is the visible sidebar view. If
 you are working in Search, Source Control, or with the sidebar closed entirely,
 it stays out of your way.
 
+## Settings
+
+- `autoCollapseExplorer.keepOpenEditorsExpanded` (default `false`): keep folder
+  trees expanded for every file that is currently open, not just the active
+  editor. A folder collapses when its last open file is closed.
+
 Thanks for trying out this extension! Hope you enjoy!
 
 ## Required setup: keep the "Auto-Collapse Explorer" section expanded

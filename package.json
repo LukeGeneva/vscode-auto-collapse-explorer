@@ -17,6 +17,16 @@
   ],
   "main": "./out/extension.js",
   "contributes": {
+    "configuration": {
+      "title": "Auto-Collapse Explorer",
+      "properties": {
+        "autoCollapseExplorer.keepOpenEditorsExpanded": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep folder trees expanded for every file that is currently open, not just the active editor. Folders collapse when their last open file is closed."
+        }
+      }
+    },
     "views": {
       "explorer": [
         {
