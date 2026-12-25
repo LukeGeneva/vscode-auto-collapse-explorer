@@ -16,6 +16,9 @@ to structure this file.
 - Optional setting `autoCollapseExplorer.collapseWhenNoEditors` to collapse the
   Explorer when the last file editor is closed.
   ([#18](https://github.com/LukeGeneva/vscode-auto-collapse-explorer/issues/18))
+- Toggle Auto-Collapse Explorer from the Explorer title bar, status bar, or
+  command palette.
+  ([#22](https://github.com/LukeGeneva/vscode-auto-collapse-explorer/issues/22))
 
 ## [1.0.0] - 2019-08-20
 
