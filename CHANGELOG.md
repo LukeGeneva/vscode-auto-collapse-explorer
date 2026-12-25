@@ -13,6 +13,9 @@ to structure this file.
 - Optional setting `autoCollapseExplorer.keepOpenEditorsExpanded` to keep folder
   trees expanded for every currently open file.
   ([#12](https://github.com/LukeGeneva/vscode-auto-collapse-explorer/issues/12))
+- Optional setting `autoCollapseExplorer.collapseWhenNoEditors` to collapse the
+  Explorer when the last file editor is closed.
+  ([#18](https://github.com/LukeGeneva/vscode-auto-collapse-explorer/issues/18))
 
 ## [1.0.0] - 2019-08-20
 

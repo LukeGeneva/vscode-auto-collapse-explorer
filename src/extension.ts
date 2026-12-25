@@ -47,6 +47,8 @@ export function activate(context: ExtensionContext) {
     window.tabGroups.onDidChangeTabs(() => {
       if (keepOpenEditorsExpanded()) {
         enqueueSync();
+      } else if (collapseWhenNoEditors()) {
+        void collapseIfNoOpenEditors();
       }
     })
   );
@@ -58,6 +60,12 @@ export function keepOpenEditorsExpanded(): boolean {
   return workspace
     .getConfiguration(CONFIG_SECTION)
     .get('keepOpenEditorsExpanded', false);
+}
+
+export function collapseWhenNoEditors(): boolean {
+  return workspace
+    .getConfiguration(CONFIG_SECTION)
+    .get('collapseWhenNoEditors', false);
 }
 
 export function collectOpenFileUris(): Uri[] {
@@ -96,6 +104,10 @@ export function collectOpenFileUris(): Uri[] {
   return uris;
 }
 
+export function hasOpenFileTabs(): boolean {
+  return collectOpenFileUris().length > 0;
+}
+
 function enqueueSync() {
   syncQueue = syncQueue.then(() => syncExplorer()).catch(() => undefined);
 }
@@ -121,13 +133,26 @@ async function showSentinelNoticeOnce(context: ExtensionContext) {
   }
 }
 
+async function collapseIfNoOpenEditors() {
+  if (!collapseWhenNoEditors()) return;
+  if (hasOpenFileTabs()) return;
+  // Another window opening a file must not pull focus away from this one.
+  if (!window.state.focused) return;
+  if (!sentinel?.visible) return;
+
+  await commands.executeCommand(COLLAPSE);
+}
+
 async function showOnlyCurrentFile(textEditor: TextEditor | undefined) {
   if (keepOpenEditorsExpanded()) {
     enqueueSync();
     return;
   }
 
-  if (textEditor?.document.uri.scheme !== 'file') return;
+  if (textEditor?.document.uri.scheme !== 'file') {
+    await collapseIfNoOpenEditors();
+    return;
+  }
   // Another window opening a file must not pull focus away from this one.
   if (!window.state.focused) return;
   if (!sentinel?.visible) return;
@@ -145,7 +170,8 @@ async function syncExplorer() {
 
   const openFiles = collectOpenFileUris();
   const activeUri = window.activeTextEditor?.document.uri;
-  if (openFiles.length === 0 && activeUri?.scheme !== 'file') {
+  if (openFiles.length === 0) {
+    await commands.executeCommand(COLLAPSE);
     return;
   }
 

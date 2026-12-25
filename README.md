@@ -18,6 +18,8 @@ it stays out of your way.
 - `autoCollapseExplorer.keepOpenEditorsExpanded` (default `false`): keep folder
   trees expanded for every file that is currently open, not just the active
   editor. A folder collapses when its last open file is closed.
+- `autoCollapseExplorer.collapseWhenNoEditors` (default `false`): collapse every
+  Explorer folder when the last file editor is closed.
 
 Thanks for trying out this extension! Hope you enjoy!
 

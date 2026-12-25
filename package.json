@@ -24,6 +24,11 @@
           "type": "boolean",
           "default": false,
           "description": "Keep folder trees expanded for every file that is currently open, not just the active editor. Folders collapse when their last open file is closed."
+        },
+        "autoCollapseExplorer.collapseWhenNoEditors": {
+          "type": "boolean",
+          "default": false,
+          "description": "Collapse every Explorer folder when the last file editor is closed."
         }
       }
     },
