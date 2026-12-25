@@ -1,15 +1,39 @@
 import * as assert from 'assert';
-
-// You can import and use all API from the 'vscode' module
-// as well as import your extension to test it
+import * as path from 'path';
 import * as vscode from 'vscode';
-// import * as myExtension from '../../extension';
+import {
+  collectOpenFileUris,
+  keepOpenEditorsExpanded,
+} from '../../extension';
 
 suite('Extension Test Suite', () => {
-	vscode.window.showInformationMessage('Start all tests.');
+  suiteSetup(async () => {
+    const extension = vscode.extensions.getExtension(
+      'lukegeneva.auto-collapse-explorer'
+    );
+    assert.ok(extension, 'extension should be present');
+    await extension.activate();
+  });
 
-	test('Sample test', () => {
-		assert.strictEqual(-1, [1, 2, 3].indexOf(5));
-		assert.strictEqual(-1, [1, 2, 3].indexOf(0));
-	});
+  test('keepOpenEditorsExpanded defaults to false', () => {
+    assert.strictEqual(keepOpenEditorsExpanded(), false);
+    assert.strictEqual(
+      vscode.workspace
+        .getConfiguration('autoCollapseExplorer')
+        .get('keepOpenEditorsExpanded'),
+      false
+    );
+  });
+
+  test('collectOpenFileUris includes opened workspace files', async () => {
+    const readme = vscode.Uri.file(path.resolve(__dirname, '../../../README.md'));
+    const pkg = vscode.Uri.file(path.resolve(__dirname, '../../../package.json'));
+
+    await vscode.commands.executeCommand('vscode.open', readme);
+    await vscode.commands.executeCommand('vscode.open', pkg);
+
+    const uris = collectOpenFileUris().map((uri) => uri.fsPath);
+    assert.ok(uris.includes(readme.fsPath), 'README.md should be collected');
+    assert.ok(uris.includes(pkg.fsPath), 'package.json should be collected');
+  });
 });

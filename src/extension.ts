@@ -2,11 +2,16 @@ import {
   commands,
   env,
   ExtensionContext,
+  TabInputNotebook,
+  TabInputNotebookDiff,
+  TabInputText,
+  TabInputTextDiff,
   TextEditor,
   TreeDataProvider,
   TreeView,
   Uri,
   window,
+  workspace,
 } from 'vscode';
 
 const COLLAPSE = 'workbench.files.action.collapseExplorerFolders';
@@ -14,6 +19,7 @@ const REVEAL = 'revealInExplorer';
 const FOCUS_EDITOR = 'workbench.action.focusActiveEditorGroup';
 const SENTINEL_VIEW = 'autoCollapseExplorer.sentinel';
 const NOTICE_STATE_KEY = 'autoCollapseExplorer.sentinelNoticeShown';
+const CONFIG_SECTION = 'autoCollapseExplorer';
 const README_URL =
   'https://github.com/LukeGeneva/vscode-auto-collapse-explorer#required-setup-keep-the-auto-collapse-explorer-section-expanded';
 
@@ -21,6 +27,7 @@ const README_URL =
 // contribute an empty view to the Explorer container and read its visibility
 // instead. A view is only visible while its container is the active viewlet.
 let sentinel: TreeView<never> | undefined;
+let syncQueue: Promise<void> = Promise.resolve();
 
 const emptyTreeDataProvider: TreeDataProvider<never> = {
   getChildren: () => [],
@@ -36,8 +43,61 @@ export function activate(context: ExtensionContext) {
   context.subscriptions.push(
     window.onDidChangeActiveTextEditor(showOnlyCurrentFile)
   );
+  context.subscriptions.push(
+    window.tabGroups.onDidChangeTabs(() => {
+      if (keepOpenEditorsExpanded()) {
+        enqueueSync();
+      }
+    })
+  );
 
   showSentinelNoticeOnce(context);
+}
+
+export function keepOpenEditorsExpanded(): boolean {
+  return workspace
+    .getConfiguration(CONFIG_SECTION)
+    .get('keepOpenEditorsExpanded', false);
+}
+
+export function collectOpenFileUris(): Uri[] {
+  const uris: Uri[] = [];
+  const seen = new Set<string>();
+
+  const add = (uri: Uri | undefined) => {
+    if (!uri || uri.scheme !== 'file') {
+      return;
+    }
+    const key = uri.toString();
+    if (seen.has(key)) {
+      return;
+    }
+    seen.add(key);
+    uris.push(uri);
+  };
+
+  for (const group of window.tabGroups.all) {
+    for (const tab of group.tabs) {
+      const input = tab.input;
+      if (input instanceof TabInputText) {
+        add(input.uri);
+      } else if (input instanceof TabInputTextDiff) {
+        add(input.original);
+        add(input.modified);
+      } else if (input instanceof TabInputNotebook) {
+        add(input.uri);
+      } else if (input instanceof TabInputNotebookDiff) {
+        add(input.original);
+        add(input.modified);
+      }
+    }
+  }
+
+  return uris;
+}
+
+function enqueueSync() {
+  syncQueue = syncQueue.then(() => syncExplorer()).catch(() => undefined);
 }
 
 // The empty section appears out of nowhere for anyone upgrading, so explain it
@@ -62,6 +122,11 @@ async function showSentinelNoticeOnce(context: ExtensionContext) {
 }
 
 async function showOnlyCurrentFile(textEditor: TextEditor | undefined) {
+  if (keepOpenEditorsExpanded()) {
+    enqueueSync();
+    return;
+  }
+
   if (textEditor?.document.uri.scheme !== 'file') return;
   // Another window opening a file must not pull focus away from this one.
   if (!window.state.focused) return;
@@ -69,6 +134,34 @@ async function showOnlyCurrentFile(textEditor: TextEditor | undefined) {
 
   await commands.executeCommand(COLLAPSE);
   await commands.executeCommand(REVEAL);
+  await commands.executeCommand(FOCUS_EDITOR);
+}
+
+async function syncExplorer() {
+  if (!keepOpenEditorsExpanded()) return;
+  // Another window opening a file must not pull focus away from this one.
+  if (!window.state.focused) return;
+  if (!sentinel?.visible) return;
+
+  const openFiles = collectOpenFileUris();
+  const activeUri = window.activeTextEditor?.document.uri;
+  if (openFiles.length === 0 && activeUri?.scheme !== 'file') {
+    return;
+  }
+
+  await commands.executeCommand(COLLAPSE);
+
+  for (const uri of openFiles) {
+    if (activeUri && uri.toString() === activeUri.toString()) {
+      continue;
+    }
+    await commands.executeCommand(REVEAL, uri);
+  }
+
+  if (activeUri?.scheme === 'file') {
+    await commands.executeCommand(REVEAL, activeUri);
+  }
+
   await commands.executeCommand(FOCUS_EDITOR);
 }
 
