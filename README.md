@@ -13,8 +13,13 @@ The extension only does this while the Explorer is the visible sidebar view. If
 you are working in Search, Source Control, or with the sidebar closed entirely,
 it stays out of your way.
 
+Use the fold icon in the Explorer title bar, the status bar item, or the
+**Toggle Auto-Collapse Explorer** command to turn collapsing on or off.
+
 ## Settings
 
+- `autoCollapseExplorer.enabled` (default `true`): turn automatic Explorer
+  collapsing on or off.
 - `autoCollapseExplorer.keepOpenEditorsExpanded` (default `false`): keep folder
   trees expanded for every file that is currently open, not just the active
   editor. A folder collapses when its last open file is closed.

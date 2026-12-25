@@ -20,6 +20,11 @@
     "configuration": {
       "title": "Auto-Collapse Explorer",
       "properties": {
+        "autoCollapseExplorer.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Turn automatic Explorer collapsing on or off."
+        },
         "autoCollapseExplorer.keepOpenEditorsExpanded": {
           "type": "boolean",
           "default": false,
@@ -31,6 +36,22 @@
           "description": "Collapse every Explorer folder when the last file editor is closed."
         }
       }
+    },
+    "commands": [
+      {
+        "command": "autoCollapseExplorer.toggle",
+        "title": "Toggle Auto-Collapse Explorer",
+        "icon": "$(fold)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "autoCollapseExplorer.toggle",
+          "when": "view == workbench.explorer.fileView",
+          "group": "navigation"
+        }
+      ]
     },
     "views": {
       "explorer": [

@@ -1,7 +1,10 @@
 import {
   commands,
+  ConfigurationTarget,
   env,
   ExtensionContext,
+  StatusBarAlignment,
+  StatusBarItem,
   TabInputNotebook,
   TabInputNotebookDiff,
   TabInputText,
@@ -17,6 +20,7 @@ import {
 const COLLAPSE = 'workbench.files.action.collapseExplorerFolders';
 const REVEAL = 'revealInExplorer';
 const FOCUS_EDITOR = 'workbench.action.focusActiveEditorGroup';
+const TOGGLE = 'autoCollapseExplorer.toggle';
 const SENTINEL_VIEW = 'autoCollapseExplorer.sentinel';
 const NOTICE_STATE_KEY = 'autoCollapseExplorer.sentinelNoticeShown';
 const CONFIG_SECTION = 'autoCollapseExplorer';
@@ -27,6 +31,7 @@ const README_URL =
 // contribute an empty view to the Explorer container and read its visibility
 // instead. A view is only visible while its container is the active viewlet.
 let sentinel: TreeView<never> | undefined;
+let statusBar: StatusBarItem | undefined;
 let syncQueue: Promise<void> = Promise.resolve();
 
 const emptyTreeDataProvider: TreeDataProvider<never> = {
@@ -38,22 +43,39 @@ export function activate(context: ExtensionContext) {
   sentinel = window.createTreeView(SENTINEL_VIEW, {
     treeDataProvider: emptyTreeDataProvider,
   });
+  statusBar = window.createStatusBarItem(StatusBarAlignment.Right, 100);
+  statusBar.command = TOGGLE;
+  updateStatusBar();
+  statusBar.show();
 
   context.subscriptions.push(sentinel);
+  context.subscriptions.push(statusBar);
   context.subscriptions.push(
     window.onDidChangeActiveTextEditor(showOnlyCurrentFile)
   );
   context.subscriptions.push(
     window.tabGroups.onDidChangeTabs(() => {
-      if (keepOpenEditorsExpanded()) {
+      if (isEnabled() && keepOpenEditorsExpanded()) {
         enqueueSync();
-      } else if (collapseWhenNoEditors()) {
+      } else if (isEnabled() && collapseWhenNoEditors()) {
         void collapseIfNoOpenEditors();
+      }
+    })
+  );
+  context.subscriptions.push(commands.registerCommand(TOGGLE, toggleEnabled));
+  context.subscriptions.push(
+    workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration(`${CONFIG_SECTION}.enabled`)) {
+        updateStatusBar();
       }
     })
   );
 
   showSentinelNoticeOnce(context);
+}
+
+export function isEnabled(): boolean {
+  return workspace.getConfiguration(CONFIG_SECTION).get('enabled', true);
 }
 
 export function keepOpenEditorsExpanded(): boolean {
@@ -112,6 +134,25 @@ function enqueueSync() {
   syncQueue = syncQueue.then(() => syncExplorer()).catch(() => undefined);
 }
 
+async function toggleEnabled() {
+  await workspace
+    .getConfiguration(CONFIG_SECTION)
+    .update('enabled', !isEnabled(), ConfigurationTarget.Global);
+}
+
+function updateStatusBar() {
+  if (!statusBar) {
+    return;
+  }
+  const enabled = isEnabled();
+  statusBar.text = enabled
+    ? '$(fold) Auto-Collapse'
+    : '$(circle-slash) Auto-Collapse';
+  statusBar.tooltip = enabled
+    ? 'Auto-Collapse Explorer is on. Click to turn it off.'
+    : 'Auto-Collapse Explorer is off. Click to turn it on.';
+}
+
 // The empty section appears out of nowhere for anyone upgrading, so explain it
 // once. We cannot tell a collapsed section apart from a closed sidebar, so this
 // is shown on the first run after upgrading rather than when it goes quiet.
@@ -134,6 +175,7 @@ async function showSentinelNoticeOnce(context: ExtensionContext) {
 }
 
 async function collapseIfNoOpenEditors() {
+  if (!isEnabled()) return;
   if (!collapseWhenNoEditors()) return;
   if (hasOpenFileTabs()) return;
   // Another window opening a file must not pull focus away from this one.
@@ -144,6 +186,8 @@ async function collapseIfNoOpenEditors() {
 }
 
 async function showOnlyCurrentFile(textEditor: TextEditor | undefined) {
+  if (!isEnabled()) return;
+
   if (keepOpenEditorsExpanded()) {
     enqueueSync();
     return;
@@ -163,6 +207,7 @@ async function showOnlyCurrentFile(textEditor: TextEditor | undefined) {
 }
 
 async function syncExplorer() {
+  if (!isEnabled()) return;
   if (!keepOpenEditorsExpanded()) return;
   // Another window opening a file must not pull focus away from this one.
   if (!window.state.focused) return;
@@ -193,4 +238,5 @@ async function syncExplorer() {
 
 export function deactivate() {
   sentinel = undefined;
+  statusBar = undefined;
 }
